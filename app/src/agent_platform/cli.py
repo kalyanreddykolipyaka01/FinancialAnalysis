@@ -9,9 +9,11 @@ import httpx
 from agent_platform.config import get_settings
 from agent_platform.db import migrate, wait_for_database
 from agent_platform.ingest import ingest_all
+from agent_platform.logging import configure_logging
 
 
 def main(argv: list[str] | None = None) -> int:
+    configure_logging()
     parser = argparse.ArgumentParser(description="Agent platform command line")
     subparsers = parser.add_subparsers(dest="command", required=True)
 

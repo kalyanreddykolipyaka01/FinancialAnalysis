@@ -29,9 +29,40 @@ docker compose up --build
 
 ## Use Kaggle Data
 
-The full Kaggle datasets are not committed because of size and licensing. Use either option:
+The assignment datasets are:
 
-1. Place CSVs under `data/raw`:
+- NYSE market data: `dgawlik/nyse`
+- News headlines: `therohk/million-headlines`
+
+The full Kaggle datasets are not committed because of size and licensing. For a real-data run, create `.env` with Kaggle credentials and enable download:
+
+```bash
+cp .env.example .env
+```
+
+```text
+ENABLE_KAGGLE_DOWNLOAD=true
+REQUIRE_KAGGLE_DATA=true
+KAGGLE_USERNAME=your_kaggle_username
+KAGGLE_KEY=your_kaggle_api_key
+```
+
+Then ingest the Kaggle files:
+
+```bash
+docker compose --profile kaggle run --rm kaggle-ingest
+```
+
+For a quick smoke test against Kaggle without loading the full million-headline file, set row caps in `.env` before running ingestion:
+
+```text
+RELOAD_DATA=true
+INGEST_MAX_FUNDAMENTAL_ROWS=1000
+INGEST_MAX_PRICE_ROWS=5000
+INGEST_MAX_NEWS_ROWS=5000
+```
+
+You can also download from Kaggle manually and place the CSVs under `data/raw`:
 
 ```text
 data/raw/nyse/fundamentals.csv
@@ -39,15 +70,7 @@ data/raw/nyse/prices-split-adjusted.csv
 data/raw/news/abcnews-date-text.csv
 ```
 
-2. Or enable Kaggle download in `.env`:
-
-```text
-ENABLE_KAGGLE_DOWNLOAD=true
-KAGGLE_USERNAME=...
-KAGGLE_KEY=...
-```
-
-On startup, the API migrates the schema and ingests whichever real files are available. If none are present, it falls back to the bundled samples.
+On startup, the API migrates the schema and ingests whichever real files are available. If `REQUIRE_KAGGLE_DATA=true`, ingestion fails unless the Kaggle datasets are downloaded or mounted. If it is false, the app can fall back to the bundled samples for offline demos.
 
 ## Agent Script
 

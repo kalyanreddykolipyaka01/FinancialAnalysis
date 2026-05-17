@@ -54,6 +54,7 @@ services:
       DATA_DIR: /data
       SAMPLE_DATA_DIR: /app/sample_data
       ENABLE_KAGGLE_DOWNLOAD: ${ENABLE_KAGGLE_DOWNLOAD:-false}
+      REQUIRE_KAGGLE_DATA: ${REQUIRE_KAGGLE_DATA:-false}
       KAGGLE_USERNAME: ${KAGGLE_USERNAME:-}
       KAGGLE_KEY: ${KAGGLE_KEY:-}
       RELOAD_DATA: ${RELOAD_DATA:-false}
@@ -79,6 +80,31 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+
+  kaggle-ingest:
+    build:
+      context: ./app
+    profiles: ["kaggle"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agents}:${POSTGRES_PASSWORD:-agents}@postgres:5432/${POSTGRES_DB:-agents}
+      DATA_DIR: /data
+      SAMPLE_DATA_DIR: /app/sample_data
+      ENABLE_KAGGLE_DOWNLOAD: "true"
+      REQUIRE_KAGGLE_DATA: "true"
+      KAGGLE_USERNAME: ${KAGGLE_USERNAME:-}
+      KAGGLE_KEY: ${KAGGLE_KEY:-}
+      RELOAD_DATA: ${RELOAD_DATA:-true}
+      INGEST_MAX_FUNDAMENTAL_ROWS: ${INGEST_MAX_FUNDAMENTAL_ROWS:-0}
+      INGEST_MAX_PRICE_ROWS: ${INGEST_MAX_PRICE_ROWS:-0}
+      INGEST_MAX_NEWS_ROWS: ${INGEST_MAX_NEWS_ROWS:-0}
+      REQUEST_TIMEOUT_SECONDS: 30
+    command: ["python", "-m", "agent_platform.cli", "ingest"]
+    volumes:
+      - ./data:/data
+      - ./app/sample_data:/app/sample_data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   agent:
     build:

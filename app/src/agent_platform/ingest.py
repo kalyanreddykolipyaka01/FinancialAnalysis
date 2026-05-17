@@ -15,6 +15,8 @@ from agent_platform.db import connect, migrate, reset_data, table_count
 
 logger = logging.getLogger(__name__)
 
+KAGGLE_DATASETS = ("dgawlik/nyse", "therohk/million-headlines")
+
 
 @dataclass(frozen=True)
 class IngestStats:
@@ -98,7 +100,9 @@ def discover_data_roots(settings: Settings) -> list[Path]:
     roots: list[Path] = []
     if settings.enable_kaggle_download:
         roots.extend(download_kaggle_datasets(settings.data_dir))
-    roots.extend([settings.data_dir, settings.sample_data_dir])
+    roots.append(settings.data_dir)
+    if not settings.require_kaggle_data:
+        roots.append(settings.sample_data_dir)
     return [root for root in roots if root.exists()]
 
 
@@ -112,7 +116,7 @@ def download_kaggle_datasets(data_dir: Path) -> list[Path]:
     downloaded: list[Path] = []
     cache_dir = data_dir / "raw" / "kaggle"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    for dataset in ("dgawlik/nyse", "therohk/million-headlines"):
+    for dataset in KAGGLE_DATASETS:
         try:
             source_path = Path(kagglehub.dataset_download(dataset))
             target_path = cache_dir / dataset.replace("/", "_")
@@ -121,7 +125,10 @@ def download_kaggle_datasets(data_dir: Path) -> list[Path]:
             downloaded.append(target_path)
             logger.info("downloaded Kaggle dataset", extra={"_dataset": dataset, "_path": str(target_path)})
         except Exception as exc:  # pragma: no cover - depends on network/credentials
-            logger.warning("Kaggle dataset unavailable; falling back to mounted/sample data", extra={"_dataset": dataset, "_error": str(exc)})
+            logger.warning(
+                "Kaggle dataset unavailable; falling back to mounted/sample data",
+                extra={"_dataset": dataset, "_error": repr(exc)},
+            )
     return downloaded
 
 

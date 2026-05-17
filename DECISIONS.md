@@ -8,12 +8,13 @@ This project implements a small but coherent agent platform:
 - Postgres stores NYSE fundamentals, NYSE price history, news headlines, and agent run records.
 - The API exposes data tools for fundamentals, prices, and news search, plus `/agent/run`.
 - The agent retrieves data through those tools, sends a compact prompt to the LLM gateway, stores the run, and returns the answer plus the tool payload.
+- A dedicated `kaggle-ingest` Compose service downloads and loads `dgawlik/nyse` and `therohk/million-headlines`. It fails hard when `REQUIRE_KAGGLE_DATA=true` and Kaggle access is unavailable.
 - The LLM gateway isolates model-provider concerns. It supports OpenAI when `LLM_PROVIDER=openai` and `AGENT_OPENAI_API_KEY` are set. The default deterministic stub keeps the Compose demo runnable offline.
 - Prometheus metrics cover HTTP requests, tool calls, agent runs, and LLM gateway calls. Services also expose health checks and structured JSON logs.
 
 ## What is intentionally left out
 
-- Full Kaggle data is not committed. The datasets are large and should not be stored directly in this repo. The loader supports mounted CSVs and optional Kaggle download.
+- Full Kaggle data is not committed. The datasets are large and should not be stored directly in this repo. The loader supports mounted CSVs and Kaggle download through credentials.
 - There is no vector database. The required tools are structured fundamentals, time-series prices, and headline lookup; Postgres full-text search is enough for this assignment and keeps operations simple.
 - Redis is included but not deeply used. In a production version it would back queues, rate limits, run locks, and idempotency keys.
 - The default LLM provider is a stub. This is only to make the platform demonstrable without secrets or network. A real evaluation run should set `LLM_PROVIDER=openai`.
@@ -35,7 +36,7 @@ The agent never calls OpenAI directly. It calls a gateway. This centralizes retr
 
 ### Startup ingestion
 
-The API service performs schema migration and ingestion at startup. That makes the local demo one command. In production, migrations and ingestion should be separate jobs with explicit release gates, backfills, monitoring, and rollback plans.
+The API service performs schema migration and ingestion at startup for the local demo. A separate `kaggle-ingest` service handles real Kaggle loads so production-like data movement is explicit and rerunnable. In production, migrations and ingestion should be separate jobs with explicit release gates, backfills, monitoring, and rollback plans.
 
 ## Reliability and safety choices
 

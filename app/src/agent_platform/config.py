@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     ingest_max_fundamental_rows: int = Field(default=0, ge=0)
     ingest_max_price_rows: int = Field(default=0, ge=0)
     ingest_max_news_rows: int = Field(default=0, ge=0)
+    require_kaggle_data: bool = False
 
     llm_provider: Literal["stub", "openai"] = "stub"
     openai_api_key: str | None = None
