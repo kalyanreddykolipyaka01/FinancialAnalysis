@@ -1,0 +1,135 @@
+name: agent-platform
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agents}
+      POSTGRES_USER: ${POSTGRES_USER:-agents}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agents}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  llm-gateway:
+    build:
+      context: ./app
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-stub}
+      OPENAI_API_KEY: ${AGENT_OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      REQUEST_TIMEOUT_SECONDS: 30
+    command: ["uvicorn", "agent_platform.llm_gateway:app", "--host", "0.0.0.0", "--port", "8100"]
+    ports:
+      - "8100:8100"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./app
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agents}:${POSTGRES_PASSWORD:-agents}@postgres:5432/${POSTGRES_DB:-agents}
+      REDIS_URL: redis://redis:6379/0
+      LLM_GATEWAY_URL: http://llm-gateway:8100
+      DATA_DIR: /data
+      SAMPLE_DATA_DIR: /app/sample_data
+      ENABLE_KAGGLE_DOWNLOAD: ${ENABLE_KAGGLE_DOWNLOAD:-false}
+      KAGGLE_USERNAME: ${KAGGLE_USERNAME:-}
+      KAGGLE_KEY: ${KAGGLE_KEY:-}
+      RELOAD_DATA: ${RELOAD_DATA:-false}
+      INGEST_MAX_FUNDAMENTAL_ROWS: ${INGEST_MAX_FUNDAMENTAL_ROWS:-0}
+      INGEST_MAX_PRICE_ROWS: ${INGEST_MAX_PRICE_ROWS:-0}
+      INGEST_MAX_NEWS_ROWS: ${INGEST_MAX_NEWS_ROWS:-0}
+      REQUEST_TIMEOUT_SECONDS: 30
+    command: ["uvicorn", "agent_platform.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+      - ./app/sample_data:/app/sample_data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      llm-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  agent:
+    build:
+      context: ./app
+    environment:
+      AGENT_API_URL: http://api:8000
+      REQUEST_TIMEOUT_SECONDS: 30
+    command:
+      - python
+      - -m
+      - agent_platform.cli
+      - run
+      - --ticker
+      - AAPL
+      - --task
+      - "Use fundamentals, market prices, and news headlines to summarize whether AAPL looks financially resilient."
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: "no"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      api:
+        condition: service_healthy
+      llm-gateway:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+
+volumes:
+  postgres-data:
+  prometheus-data:
+  grafana-data:

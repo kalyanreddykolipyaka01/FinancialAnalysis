@@ -1,0 +1,10 @@
+.git
+.env
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+data/raw
+data/postgres
+data/grafana
+data/prometheus

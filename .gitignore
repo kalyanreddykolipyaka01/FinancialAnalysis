@@ -1,0 +1,21 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local datasets and database state
+data/raw/
+data/postgres/
+data/grafana/
+data/prometheus/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
