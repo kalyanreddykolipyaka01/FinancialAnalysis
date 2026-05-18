@@ -7,7 +7,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 
 from agent_platform.agent import AgentRunner
 from agent_platform.config import get_settings
-from agent_platform.db import connect, migrate, wait_for_database
+from agent_platform.db import connect, wait_for_database
 from agent_platform.ingest import ingest_all
 from agent_platform.logging import configure_logging
 from agent_platform.models import AgentResult, AgentTask
@@ -27,7 +27,6 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     logger.info("api starting")
     wait_for_database(settings)
-    migrate(settings)
     stats = ingest_all(settings)
     logger.info(
         "startup ingestion complete",
