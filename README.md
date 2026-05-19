@@ -74,6 +74,14 @@ On startup, the API migrates the schema and ingests whichever real files are ava
 
 ## Agent Script
 
+The explicit end-to-end demo script is:
+
+```bash
+./scripts/run_agent_demo.sh
+```
+
+It waits for the API, sends an agent task through the running stack, exercises the data tools, makes an LLM gateway call, persists the run, and prints the final JSON response.
+
 The Compose `agent` service runs:
 
 ```bash
